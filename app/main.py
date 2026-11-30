@@ -34,6 +34,7 @@ class SearchRequest(BaseModel):
     description: str
     k: int = 5
     place: str | None = None
+    alpha: float | None = None
 
 
 class StatusRequest(BaseModel):
@@ -94,7 +95,17 @@ async def create_found(
 
 @app.post("/search")
 def search_items(request: SearchRequest):
-    return matching.search(request.description, k=max(1, request.k), place=request.place)
+    if request.alpha is not None and not 0 <= request.alpha <= 1:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid alpha. Must be between 0 and 1.",
+        )
+    return matching.search(
+        request.description,
+        k=max(1, request.k),
+        place=request.place,
+        alpha=request.alpha,
+    )
 
 
 @app.get("/items")

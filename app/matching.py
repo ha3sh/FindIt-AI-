@@ -1,13 +1,31 @@
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 import torch
 
-from app import db
-from app.embedding import embed_text, rank
+from app import config, db
+from app.embedding import embed_text
+from app.preprocess import attribute_prompts, clean, expand, extract_attributes
 
 
-def search(description: str, k: int = 5, place: str | None = None) -> list[dict]:
+@lru_cache(maxsize=256)
+def _embed_prompt(prompt: str) -> torch.Tensor:
+    """Embed (and cache) a single attribute prompt."""
+    return embed_text(prompt)
+
+
+def _attribute_score(gallery: torch.Tensor, prompts: list[str]) -> torch.Tensor:
+    prompt_vectors = torch.cat([_embed_prompt(prompt) for prompt in prompts], dim=0)
+    return (gallery @ prompt_vectors.T).mean(dim=1)
+
+
+def search(
+    description: str,
+    k: int = 5,
+    place: str | None = None,
+    alpha: float | None = None,
+) -> list[dict]:
     rows = db.list_items(status="unclaimed", include_embedding=True)
     if place is not None:
         target = place.strip().casefold()
@@ -22,10 +40,20 @@ def search(description: str, k: int = 5, place: str | None = None) -> list[dict]
     gallery = torch.from_numpy(
         np.stack([row["embedding"] for row in rows]).astype(np.float32)
     )
-    query = embed_text(description)
+    query = embed_text(expand(clean(description)))
+    cosine = (gallery @ query.T).squeeze(1)
+
+    prompts = attribute_prompts(extract_attributes(description))
+    if prompts:
+        weight = config.ALPHA if alpha is None else alpha
+        scores = weight * cosine + (1 - weight) * _attribute_score(gallery, prompts)
+    else:
+        scores = cosine
+
+    top = torch.topk(scores, k=min(k, len(scores)))
 
     results = []
-    for index, score in rank(query, gallery, k=k):
+    for index, score in zip(top.indices.tolist(), top.values.tolist()):
         row = rows[index]
         results.append(
             {
