@@ -20,6 +20,22 @@ def _attribute_score(gallery: torch.Tensor, prompts: list[str]) -> torch.Tensor:
     return (gallery @ prompt_vectors.T).mean(dim=1)
 
 
+def score_items(
+    description: str,
+    gallery: torch.Tensor,
+    alpha: float | None = None,
+) -> torch.Tensor:
+    """Return hybrid CLIP + attribute scores for a description against a gallery."""
+    query = embed_text(expand(clean(description)))
+    cosine = (gallery @ query.T).squeeze(1)
+
+    prompts = attribute_prompts(extract_attributes(description))
+    if prompts:
+        weight = config.ALPHA if alpha is None else alpha
+        return weight * cosine + (1 - weight) * _attribute_score(gallery, prompts)
+    return cosine
+
+
 def search(
     description: str,
     k: int = 5,
@@ -40,15 +56,7 @@ def search(
     gallery = torch.from_numpy(
         np.stack([row["embedding"] for row in rows]).astype(np.float32)
     )
-    query = embed_text(expand(clean(description)))
-    cosine = (gallery @ query.T).squeeze(1)
-
-    prompts = attribute_prompts(extract_attributes(description))
-    if prompts:
-        weight = config.ALPHA if alpha is None else alpha
-        scores = weight * cosine + (1 - weight) * _attribute_score(gallery, prompts)
-    else:
-        scores = cosine
+    scores = score_items(description, gallery, alpha=alpha)
 
     top = torch.topk(scores, k=min(k, len(scores)))
 
