@@ -1,0 +1,29 @@
+type,query,top1_score
+present,a black bag with a small metal logo of diamond in it.,0.29788738489151
+present,a asus bag of half dark blue and black color with a asus witten in it.,0.3059197962284088
+present,a blue bag with a safari written as branding on it.,0.338403582572937
+present,a 1 litre little brown and cream color bottle with varmora written on it.,0.3153819441795349
+present,a green bottle of 2 litres with a handle on it. it has some quotes also regarding water.,0.3074672222137451
+present,a black color cap with shiv naresh written on it with a tiger logo,0.3142412304878235
+present,a blue cap with a little bit of yellow and a chennai super kings(csk) logo on it.,0.3493397831916809
+present,a black charger with some details about it written on it and it is of asus.,0.3275251090526581
+present,a white charger of samsung with samsung written on it,0.3478351831436157
+present,a black color deo of wildstone branding on it and stone also written on it.,0.3026221990585327
+present,a brown color earbud with a ptron written on it.,0.29341745376586914
+present,a boat headphone of black and little bit off orange color with a boat logo on it.,0.30333152413368225
+present,a zebronics black color headset with a zebronics logo on it.,0.30293840169906616
+present,a id card of niu student named hitesh and it is in green holder,0.30399182438850403
+present,a metal key with a pink plastic keychain.,0.3650767505168915
+present,a metal key with a black ring and brown keychain in which KTM racing is written on it.,0.32891330122947693
+present,a black boldfit shaker with boldfit written on it.,0.3249276280403137
+present,a black shaker with yellow cap at upside in it.,0.33148661255836487
+present,a spectacles of grey color and it is of oval shape.,0.2977604568004608
+present,a dark brown leather wallet with hulk written on it.,0.33543866872787476
+absent,a red umbrella,0.2148035168647766
+absent,a yellow raincoat,0.2152968943119049
+absent,a football,0.25517845153808594
+absent,a guitar,0.2241867184638977
+absent,a white helmet,0.23135662078857422
+absent,a pink lunch box,0.26147907972335815
+absent,an orange scarf,0.22638468444347382
+absent,a black wristwatch,0.24560332298278809

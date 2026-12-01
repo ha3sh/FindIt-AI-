@@ -7,11 +7,11 @@ import streamlit as st
 
 API_BASE = os.environ.get("FINDIT_API", "http://127.0.0.1:8000").rstrip("/")
 # Keep in sync with app/config.py.
-LOW_CONFIDENCE = float(os.environ.get("FINDIT_LOW_CONF", 0.2))
+LOW_CONFIDENCE = float(os.environ.get("FINDIT_LOW_CONF", 0.28))
 # Raw CLIP cosine scores are not probabilities; this maps them to a 0-100 display scale,
 # to be calibrated on the test set (M5).
-SCORE_FLOOR = float(os.environ.get("FINDIT_SCORE_FLOOR", 0.15))
-SCORE_CEIL = float(os.environ.get("FINDIT_SCORE_CEIL", 0.35))
+SCORE_FLOOR = float(os.environ.get("FINDIT_SCORE_FLOOR", 0.18))
+SCORE_CEIL = float(os.environ.get("FINDIT_SCORE_CEIL", 0.38))
 UNREACHABLE = "API not reachable. Start it with: uvicorn app.main:app"
 STYLE = (Path(__file__).with_name("style.css")).read_text(encoding="utf-8")
 

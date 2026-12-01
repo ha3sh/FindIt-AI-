@@ -14,9 +14,12 @@ QUERIES_CSV = EVAL_DIR / "testset" / "queries.csv"
 IMAGES_DIR = EVAL_DIR / "testset" / "images"
 RESULTS_CSV = EVAL_DIR / "results.csv"
 FAILURES_CSV = EVAL_DIR / "failures.csv"
+ABSENT_QUERIES_CSV = EVAL_DIR / "testset" / "absent_queries.csv"
+CALIBRATION_CSV = EVAL_DIR / "calibration.csv"
 
 ALPHAS = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5]
 METRIC_KS = (1, 3, 5)
+CALIBRATION_ALPHA = 0.7
 
 
 def recall_at_k(ranks: list[int], k: int) -> float:
@@ -77,6 +80,53 @@ def validate_queries(queries: list[dict], images: list[Path]) -> None:
         )
 
 
+def load_absent_queries() -> list[str]:
+    """Read absent_queries.csv (column: query), or return [] when it is missing."""
+    if not ABSENT_QUERIES_CSV.is_file():
+        return []
+    queries = []
+    with ABSENT_QUERIES_CSV.open(newline="", encoding="utf-8-sig") as handle:
+        for row in csv.DictReader(handle):
+            query = (row.get("query") or "").strip()
+            if query:
+                queries.append(query)
+    return queries
+
+
+def calibrate(score, present: list[dict], absent: list[str],
+              gallery: torch.Tensor) -> list[dict]:
+    """Record top-1 scores for present vs absent queries and suggest a threshold."""
+    rows = []
+    for entry in present:
+        with torch.no_grad():
+            top1 = score(entry["query"], gallery, alpha=CALIBRATION_ALPHA).max()
+        rows.append({"type": "present", "query": entry["query"],
+                     "top1_score": float(top1)})
+    for query in absent:
+        with torch.no_grad():
+            top1 = score(query, gallery, alpha=CALIBRATION_ALPHA).max()
+        rows.append({"type": "absent", "query": query, "top1_score": float(top1)})
+
+    present_scores = [row["top1_score"] for row in rows if row["type"] == "present"]
+    absent_scores = [row["top1_score"] for row in rows if row["type"] == "absent"]
+    if not present_scores or not absent_scores:
+        return rows
+
+    p_min, p_mean = min(present_scores), sum(present_scores) / len(present_scores)
+    a_max, a_mean = max(absent_scores), sum(absent_scores) / len(absent_scores)
+
+    print(f"\nCalibration (alpha={CALIBRATION_ALPHA:.1f}, "
+          f"{len(present_scores)} present / {len(absent_scores)} absent)")
+    print(f"  Present top-1: min={p_min:.3f}  mean={p_mean:.3f}")
+    print(f"  Absent  top-1: max={a_max:.3f}  mean={a_mean:.3f}")
+    if a_max < p_min:
+        print(f"  Recommended LOW_CONFIDENCE = {(a_max + p_min) / 2:.3f}")
+    else:
+        print("  WARNING: absent and present top-1 scores overlap "
+              "(max absent >= min present); no clean threshold.")
+    return rows
+
+
 def _format_table(rows: list[dict]) -> str:
     header = (
         "| alpha | Recall@1 | Recall@3 | Recall@5 | MRR "
@@ -110,6 +160,22 @@ def evaluate() -> None:
 
     name_to_index = {path.name: index for index, path in enumerate(images)}
     gallery = torch.cat([embed_image(path) for path in images], dim=0)
+
+    # Warm-up: pay the one-off model/query cost before any timing.
+    with torch.no_grad():
+        score_items(queries[0]["query"], gallery, alpha=ALPHAS[0])
+
+    calibration_rows = calibrate(
+        score_items, queries, load_absent_queries(), gallery
+    )
+    if calibration_rows:
+        with CALIBRATION_CSV.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(
+                handle, fieldnames=["type", "query", "top1_score"]
+            )
+            writer.writeheader()
+            writer.writerows(calibration_rows)
+        print(f"Saved {CALIBRATION_CSV}")
 
     no_attributes = sum(
         1

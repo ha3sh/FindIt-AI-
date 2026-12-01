@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 ALPHA = 0.7
-LOW_CONFIDENCE = 0.2
+LOW_CONFIDENCE = 0.28
 MAX_UPLOAD_MB = 5
 
 
