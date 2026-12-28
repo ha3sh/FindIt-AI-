@@ -54,7 +54,7 @@ app/{config,embedding,vocab,preprocess,matching,db,main}.py · ui/streamlit_app.
 
 ## Out of scope — do NOT add
 
-User auth, claims workflow, Postgres/SQLAlchemy, React, mobile app, face recognition, model training, LLM/VLM calls.
+Claims workflow, Postgres/SQLAlchemy, React, mobile app, face recognition, model training, LLM/VLM calls.
 
 
 
@@ -72,3 +72,8 @@ User auth, claims workflow, Postgres/SQLAlchemy, React, mobile app, face recogni
 - Never list files recursively (it floods context with .venv). Use: git ls-files. Never read .venv/.
 
 - UI is Streamlit only. Look comes from CSS injected via st.markdown plus .streamlit/config.toml. No React, JS frameworks, npm, Tailwind or CDN assets.
+
+## Auth (in scope)
+- Sign up/sign in with email or username + password, roles user and admin. Python stdlib only: PBKDF2-HMAC-SHA256 with a per-user salt (hmac.compare_digest), random session tokens stored as SHA-256 hashes with an expiry. Admin is seeded from env FINDIT_ADMIN_USER and FINDIT_ADMIN_PASSWORD; nobody can sign up as admin.
+- Public: GET /items, POST /search, /images. Needs a signed-in user: POST /found. Needs admin: PATCH /items/{id}/status.
+- Same error for wrong user or wrong password; lock out after 5 failed attempts in 10 minutes; password minimum 8 characters. No demo logins, no profile image URL.

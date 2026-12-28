@@ -21,23 +21,53 @@ def _png_bytes(color=(30, 120, 200)) -> bytes:
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("FINDIT_DB", str(tmp_path / "findit.db"))
     monkeypatch.setenv("FINDIT_IMAGES", str(tmp_path / "images"))
+    monkeypatch.setenv("FINDIT_ADMIN_USER", "testadmin")
+    monkeypatch.setenv("FINDIT_ADMIN_PASSWORD", "adminpass123")
     db.init_db()
     with TestClient(app) as test_client:
         yield test_client
 
 
-def _post_found(client, **overrides):
+@pytest.fixture()
+def user_headers(client):
+    resp = client.post(
+        "/auth/signup",
+        json={
+            "email": "user@example.com",
+            "username": "testuser",
+            "password": "password123",
+            "confirm_password": "password123",
+        },
+    )
+    assert resp.status_code == 201
+    login = client.post(
+        "/auth/login", json={"login": "testuser", "password": "password123"}
+    )
+    assert login.status_code == 200
+    return {"Authorization": f"Bearer {login.json()['token']}"}
+
+
+@pytest.fixture()
+def admin_headers(client):
+    login = client.post(
+        "/auth/login", json={"login": "testadmin", "password": "adminpass123"}
+    )
+    assert login.status_code == 200
+    return {"Authorization": f"Bearer {login.json()['token']}"}
+
+
+def _post_found(client, headers, **overrides):
     payload = {
         "files": {"image": ("found.png", _png_bytes(), "image/png")},
         "data": {"place": "Library", "note": "black bag"},
     }
     payload.update(overrides)
-    return client.post("/found", **payload)
+    return client.post("/found", headers=headers, **payload)
 
 
-def test_found_then_search_returns_item(client):
+def test_found_then_search_returns_item(client, user_headers):
     """TC-03"""
-    found = _post_found(client)
+    found = _post_found(client, user_headers)
     assert found.status_code == 200
     item_id = found.json()["item_id"]
 
@@ -56,23 +86,25 @@ def test_search_empty_db_returns_empty_list(client):
     assert response.json() == []
 
 
-def test_txt_upload_returns_400(client):
+def test_txt_upload_returns_400(client, user_headers):
     """TC-06"""
     response = client.post(
         "/found",
         files={"image": ("notes.txt", b"not an image", "text/plain")},
         data={"place": "Cafe", "note": "text file"},
+        headers=user_headers,
     )
 
     assert response.status_code == 400
     assert response.json()["detail"]
 
 
-def test_text_bytes_as_png_returns_400_without_saved_file(client, tmp_path):
+def test_text_bytes_as_png_returns_400_without_saved_file(client, user_headers, tmp_path):
     response = client.post(
         "/found",
         files={"image": ("fake.png", b"this is not really a png", "image/png")},
         data={"place": "Cafe", "note": "fake png"},
+        headers=user_headers,
     )
 
     assert response.status_code == 400
@@ -81,8 +113,8 @@ def test_text_bytes_as_png_returns_400_without_saved_file(client, tmp_path):
     assert list(images_dir.iterdir()) == []
 
 
-def test_items_response_has_image_url_and_no_image_path(client):
-    _post_found(client)
+def test_items_response_has_image_url_and_no_image_path(client, user_headers):
+    _post_found(client, user_headers)
 
     response = client.get("/items")
 
@@ -93,12 +125,12 @@ def test_items_response_has_image_url_and_no_image_path(client):
     assert "image_path" not in items[0]
 
 
-def test_search_place_filters_before_ranking(client):
+def test_search_place_filters_before_ranking(client, user_headers):
     library_id = _post_found(
-        client, data={"place": "Library", "note": "black bag"}
+        client, user_headers, data={"place": "Library", "note": "black bag"}
     ).json()["item_id"]
     cafe_id = _post_found(
-        client, data={"place": "Cafe", "note": "black bag"}
+        client, user_headers, data={"place": "Cafe", "note": "black bag"}
     ).json()["item_id"]
 
     filtered = client.post(
@@ -115,10 +147,14 @@ def test_search_place_filters_before_ranking(client):
     assert {result["item_id"] for result in unfiltered.json()} == {library_id, cafe_id}
 
 
-def test_claimed_item_excluded_from_search(client):
-    item_id = _post_found(client).json()["item_id"]
+def test_claimed_item_excluded_from_search(client, user_headers, admin_headers):
+    item_id = _post_found(client, user_headers).json()["item_id"]
 
-    patched = client.patch(f"/items/{item_id}/status", json={"status": "claimed"})
+    patched = client.patch(
+        f"/items/{item_id}/status",
+        json={"status": "claimed"},
+        headers=admin_headers,
+    )
     assert patched.status_code == 200
     assert patched.json()["status"] == "claimed"
 
@@ -136,17 +172,18 @@ def test_invalid_alpha_returns_400(client):
         assert response.json()["detail"]
 
 
-def _post_coloured(client, colour, place="Library", note="item"):
+def _post_coloured(client, headers, colour, place="Library", note="item"):
     return client.post(
         "/found",
         files={"image": ("found.png", _png_bytes(colour), "image/png")},
         data={"place": place, "note": note},
+        headers=headers,
     ).json()["item_id"]
 
 
-def test_alpha_one_ranking_equals_pure_clip(client):
+def test_alpha_one_ranking_equals_pure_clip(client, user_headers):
     for colour in ((10, 10, 10), (200, 50, 50), (50, 200, 50)):
-        _post_coloured(client, colour)
+        _post_coloured(client, user_headers, colour)
 
     description = "a black bag"
     response = client.post(
@@ -164,9 +201,9 @@ def test_alpha_one_ranking_equals_pure_clip(client):
     assert [result["item_id"] for result in response.json()] == expected
 
 
-def test_no_attribute_query_ranking_same_for_alpha_07_and_1(client):
+def test_no_attribute_query_ranking_same_for_alpha_07_and_1(client, user_headers):
     for colour in ((10, 10, 10), (200, 50, 50), (50, 200, 50)):
-        _post_coloured(client, colour)
+        _post_coloured(client, user_headers, colour)
 
     payload = {"description": "sturdy object", "alpha": 0.7}
     default_response = client.post("/search", json=payload)
