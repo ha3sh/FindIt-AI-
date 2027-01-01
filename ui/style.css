@@ -138,9 +138,140 @@ body,
 }
 
 /* Home hero */
-.hero {
-  padding: 3.2rem 0 1.8rem;
+.hero-carousel {
+  margin: 0 auto;
+  max-width: 60rem;
+  padding: 2.4rem 0 0;
+}
+
+.hero-slider {
+  height: 23rem;
+  overflow: hidden;
+  width: 100%;
+}
+
+.hero-track {
+  animation: hero-slide 15s ease-in-out infinite;
+  display: flex;
+  width: 100%;
+  will-change: transform;
+}
+
+.hero-slide {
+  align-items: center;
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  height: 23rem;
+  justify-content: center;
+  padding: 0 1rem;
   text-align: center;
+  width: 100%;
+}
+
+.hero-slider:hover .hero-track {
+  animation-play-state: paused;
+}
+
+@keyframes hero-slide {
+  0%,
+  26.667% {
+    transform: translateX(0);
+  }
+  33.333%,
+  60% {
+    transform: translateX(-100%);
+  }
+  66.667%,
+  93.333% {
+    transform: translateX(-200%);
+  }
+  100% {
+    transform: translateX(-300%);
+  }
+}
+
+.hero-dots {
+  align-items: center;
+  display: flex;
+  gap: 0.45rem;
+  justify-content: center;
+  margin: 0.2rem 0 0.6rem;
+}
+
+.hero-paginated-dot {
+  background: rgba(238, 243, 250, 0.25);
+  border-radius: 999px;
+  display: block;
+  height: 8px;
+  width: 8px;
+}
+
+.hero-paginated-dot.dot-1 {
+  animation: dot-1 15s ease-in-out infinite;
+}
+
+.hero-paginated-dot.dot-2 {
+  animation: dot-2 15s ease-in-out infinite;
+}
+
+.hero-paginated-dot.dot-3 {
+  animation: dot-3 15s ease-in-out infinite;
+}
+
+.hero-slider:hover ~ .hero-dots .hero-paginated-dot {
+  animation-play-state: paused;
+}
+
+@keyframes dot-1 {
+  0%,
+  26.667% {
+    background: var(--sky);
+    box-shadow: 0 0 10px var(--sky);
+    width: 28px;
+  }
+  33.333%,
+  100% {
+    background: rgba(238, 243, 250, 0.25);
+    box-shadow: none;
+    width: 8px;
+  }
+}
+
+@keyframes dot-2 {
+  0%,
+  26.667% {
+    background: rgba(238, 243, 250, 0.25);
+    box-shadow: none;
+    width: 8px;
+  }
+  33.333%,
+  60% {
+    background: var(--sky);
+    box-shadow: 0 0 10px var(--sky);
+    width: 28px;
+  }
+  66.667%,
+  100% {
+    background: rgba(238, 243, 250, 0.25);
+    box-shadow: none;
+    width: 8px;
+  }
+}
+
+@keyframes dot-3 {
+  0%,
+  60% {
+    background: rgba(238, 243, 250, 0.25);
+    box-shadow: none;
+    width: 8px;
+  }
+  66.667%,
+  100% {
+    background: var(--sky);
+    box-shadow: 0 0 10px var(--sky);
+    width: 28px;
+  }
 }
 
 .hero-badge {
@@ -164,6 +295,7 @@ body,
   width: 7px;
 }
 
+.hero-slide h1,
 .hero h1,
 .placeholder-hero h1 {
   font-size: 4rem;
@@ -358,4 +490,45 @@ h3 {
 
 [id$="-footer_contact"] button:hover {
   color: var(--sky) !important;
+}
+
+@media (max-width: 640px) {
+  .hero-slider,
+  .hero-slide {
+    height: 20rem;
+  }
+
+  .hero-slide h1 {
+    font-size: 2.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-track {
+    animation: none;
+    transform: translateX(0);
+  }
+
+  .hero-slide {
+    display: none;
+  }
+
+  .hero-slide:first-child {
+    display: flex;
+  }
+
+  .hero-paginated-dot {
+    animation: none !important;
+  }
+
+  .hero-paginated-dot.dot-2,
+  .hero-paginated-dot.dot-3 {
+    display: none;
+  }
+
+  .hero-paginated-dot.dot-1 {
+    background: var(--sky);
+    box-shadow: 0 0 10px var(--sky);
+    width: 28px;
+  }
 }

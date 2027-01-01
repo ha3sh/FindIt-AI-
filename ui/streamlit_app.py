@@ -220,11 +220,37 @@ def explore():
     places = sorted({item.get("place") for item in items if item.get("place")})
 
     st.markdown(
-        '<div class="hero">'
+        '<div class="hero-carousel">'
+        '<div class="hero-slider"><div class="hero-track">'
+        '<div class="hero-slide">'
         '<div class="hero-badge"><span class="hero-dot"></span>AI matching, powered by CLIP</div>'
         "<h1>Lost something?<br>"
         '<span class="gradient-text">Say what it looks like.</span></h1>'
         "<p class=\"hero-sub\">Type a few words about your item. We'll show the closest matches.</p>"
+        "</div>"
+        '<div class="hero-slide">'
+        '<div class="hero-badge"><span class="hero-dot"></span>Found something?</div>'
+        "<h1>Found something?<br>"
+        '<span class="gradient-text">Help it get home.</span></h1>'
+        '<p class="hero-sub">Add a photo and say where you found it. '
+        "The owner's search does the rest.</p>"
+        "</div>"
+        '<div class="hero-slide">'
+        '<div class="hero-badge"><span class="hero-dot"></span>How it works</div>'
+        "<h1>Not sure where to start?<br>"
+        '<span class="gradient-text">Three simple steps.</span></h1>'
+        '<p class="hero-sub">Describe it, check the AI matches, then collect your item.</p>'
+        "</div>"
+        '<div class="hero-slide" aria-hidden="true">'
+        '<div class="hero-badge"><span class="hero-dot"></span>AI matching, powered by CLIP</div>'
+        "<h1>Lost something?<br>"
+        '<span class="gradient-text">Say what it looks like.</span></h1>'
+        "<p class=\"hero-sub\">Type a few words about your item. We'll show the closest matches.</p>"
+        "</div>"
+        "</div></div>"
+        '<div class="hero-dots"><span class="hero-paginated-dot dot-1"></span>'
+        '<span class="hero-paginated-dot dot-2"></span>'
+        '<span class="hero-paginated-dot dot-3"></span></div>'
         "</div>",
         unsafe_allow_html=True,
     )
