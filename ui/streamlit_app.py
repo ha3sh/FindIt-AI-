@@ -36,27 +36,78 @@ def friendly_error(exc):
     return UNREACHABLE
 
 
-def api_get(path):
+SESSION_KEYS = ("token", "username", "role")
+
+
+def is_signed_in():
+    return bool(st.session_state.get("token"))
+
+
+def is_admin():
+    return st.session_state.get("role") == "admin"
+
+
+def clear_session():
+    for key in SESSION_KEYS:
+        st.session_state.pop(key, None)
+
+
+def auth_headers():
+    token = st.session_state.get("token")
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def expire_session():
+    clear_session()
+    st.session_state.auth_error = "Please sign in again."
+    st.session_state.page = "signin"
+    st.rerun()
+
+
+def _headers(kwargs):
+    headers = dict(kwargs.pop("headers", None) or {})
+    headers.update(auth_headers())
+    return headers
+
+
+def api_get(path, allow_401=False):
     try:
-        response = requests.get(f"{API_BASE}{path}", timeout=20)
+        response = requests.get(f"{API_BASE}{path}", timeout=20, headers=auth_headers())
+        if getattr(response, "status_code", None) == 401 and not allow_401:
+            expire_session()
         response.raise_for_status()
         return response.json(), None
     except requests.RequestException as exc:
         return None, friendly_error(exc)
 
 
-def api_post(path, **kwargs):
+def api_post(path, allow_401=False, **kwargs):
+    headers = _headers(kwargs)
     try:
-        response = requests.post(f"{API_BASE}{path}", timeout=60, **kwargs)
+        response = requests.post(
+            f"{API_BASE}{path}", timeout=60, headers=headers, **kwargs
+        )
+        if getattr(response, "status_code", None) == 401 and not allow_401:
+            expire_session()
         response.raise_for_status()
-        return response.json(), None
+        if getattr(response, "status_code", None) == 204:
+            return None, None
+        try:
+            return response.json(), None
+        except ValueError:
+            return None, None
     except requests.RequestException as exc:
         return None, friendly_error(exc)
 
 
 def api_patch(path, **kwargs):
+    headers = _headers(kwargs)
     try:
-        response = requests.patch(f"{API_BASE}{path}", timeout=20, **kwargs)
+        response = requests.patch(
+            f"{API_BASE}{path}", timeout=20, headers=headers, **kwargs
+        )
+        if getattr(response, "status_code", None) == 401:
+            expire_session()
         response.raise_for_status()
         return response.json(), None
     except requests.RequestException as exc:
@@ -151,7 +202,7 @@ LINKEDIN_SVG = (
 def navbar():
     with st.container(key="topnav"):
         brand_col, nav_col, signin_col = st.columns(
-            [1.25, 2.6, 0.75], vertical_alignment="center"
+            [1.25, 2.6, 0.85], vertical_alignment="center"
         )
         with brand_col:
             st.markdown(
@@ -164,14 +215,39 @@ def navbar():
             cols = st.columns(4, gap="small")
             for col, (key, label) in zip(cols, NAV_ITEMS):
                 with col:
+                    if key == "admin" and not is_admin():
+                        # Kept out of sight for non-admins while preserving the nav slot.
+                        with st.container(key="nav_admin_hidden"):
+                            if st.button("Admin", key="nav_admin", width="stretch"):
+                                st.session_state.page = key
+                                st.rerun()
+                        continue
                     kind = "primary" if st.session_state.page == key else "secondary"
                     if st.button(label, key=f"nav_{key}", type=kind, width="stretch"):
                         st.session_state.page = key
                         st.rerun()
         with signin_col:
-            if st.button("Sign in", key="nav_signin", width="stretch"):
-                st.session_state.page = "signin"
-                st.rerun()
+            if is_signed_in():
+                user_col, out_col = st.columns(
+                    [1.25, 0.9], vertical_alignment="center"
+                )
+                with user_col:
+                    st.markdown(
+                        f'<div class="nav-user">Hi, '
+                        f'{html.escape(str(st.session_state.get("username") or ""))}</div>',
+                        unsafe_allow_html=True,
+                    )
+                with out_col:
+                    if st.button("Sign out", key="nav_signout", width="stretch"):
+                        if st.session_state.get("token"):
+                            api_post("/auth/logout", allow_401=True)
+                        clear_session()
+                        st.session_state.page = "search"
+                        st.rerun()
+            else:
+                if st.button("Sign in", key="nav_signin", width="stretch"):
+                    st.session_state.page = "signin"
+                    st.rerun()
 
 
 def footer():
@@ -316,7 +392,106 @@ def explore():
             render_grid(latest[:9])
 
 
+def signin():
+    st.markdown(
+        '<div class="auth-hero">'
+        '<div class="hero-badge"><span class="hero-dot"></span>Welcome back</div>'
+        "<h1>Sign in to<br>"
+        '<span class="gradient-text">keep things moving.</span></h1>'
+        '<p class="hero-sub">Pick up where you left off on the campus board.</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    notice = st.session_state.pop("auth_notice", None)
+    auth_error = st.session_state.pop("auth_error", None)
+    with st.container(key="auth_card", border=True):
+        if notice:
+            st.success(notice)
+        if auth_error:
+            st.error(auth_error)
+        identifier = st.text_input("Email or username", key="signin_identifier")
+        password = st.text_input("Password", type="password", key="signin_password")
+        if st.button("Sign in", key="signin_submit", type="primary", width="stretch"):
+            if not identifier.strip() or not password:
+                st.error("Enter your email or username and password.")
+            else:
+                data, error = api_post(
+                    "/auth/login",
+                    allow_401=True,
+                    json={"login": identifier.strip(), "password": password},
+                )
+                if error:
+                    st.error(error)
+                else:
+                    st.session_state.token = data.get("token")
+                    st.session_state.username = data.get("username")
+                    st.session_state.role = data.get("role")
+                    st.session_state.page = "search"
+                    st.rerun()
+        if st.button("New here? Create an account", key="signin_to_signup", width="stretch"):
+            st.session_state.page = "signup"
+            st.rerun()
+
+
+def signup():
+    st.markdown(
+        '<div class="auth-hero">'
+        '<div class="hero-badge"><span class="hero-dot"></span>Join FindIt</div>'
+        "<h1>Create your<br>"
+        '<span class="gradient-text">campus account.</span></h1>'
+        '<p class="hero-sub">Post found items in a few seconds.</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    with st.container(key="auth_card", border=True):
+        email = st.text_input("Email", key="signup_email")
+        username = st.text_input("Username", key="signup_username")
+        pass_col, confirm_col = st.columns(2, gap="small")
+        with pass_col:
+            password = st.text_input("Password", type="password", key="signup_password")
+        with confirm_col:
+            confirm = st.text_input(
+                "Confirm password", type="password", key="signup_confirm"
+            )
+        st.caption("At least 8 characters.")
+        if st.button(
+            "Create account", key="signup_submit", type="primary", width="stretch"
+        ):
+            data, error = api_post(
+                "/auth/signup",
+                allow_401=True,
+                json={
+                    "email": email.strip(),
+                    "username": username.strip(),
+                    "password": password,
+                    "confirm_password": confirm,
+                },
+            )
+            if error:
+                st.error(error)
+            else:
+                st.session_state.auth_notice = "Account created. Please sign in."
+                st.session_state.page = "signin"
+                st.rerun()
+        if st.button(
+            "Already have an account? Sign in", key="signup_to_signin", width="stretch"
+        ):
+            st.session_state.page = "signin"
+            st.rerun()
+
+
 def report():
+    if not is_signed_in():
+        with st.container(key="auth_gate", border=True):
+            st.markdown(
+                '<div class="auth-gate"><h2>Sign in to post a found item</h2>'
+                '<p class="muted">Sign in so finders can log what they found.</p></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button("Sign in", key="gate_signin", type="primary", width="stretch"):
+                st.session_state.page = "signin"
+                st.rerun()
+        return
     st.markdown("## Report a found item")
     st.markdown('<p class="muted">Snap it, place it, and put it back in reach.</p>',
                 unsafe_allow_html=True)
@@ -346,6 +521,14 @@ def report():
 
 
 def admin():
+    if not is_admin():
+        with st.container(key="auth_gate", border=True):
+            st.markdown(
+                '<div class="auth-gate"><h2>Admins only.</h2>'
+                '<p class="muted">This area is for the FindIt team.</p></div>',
+                unsafe_allow_html=True,
+            )
+        return
     st.markdown("## Admin view")
     st.markdown('<p class="muted">Review reports and mark items once they are claimed.</p>',
                 unsafe_allow_html=True)
@@ -397,7 +580,8 @@ PAGES = {
     "contact": lambda: placeholder(
         "Contact", "Questions or feedback? Reach out through the links below."
     ),
-    "signin": lambda: placeholder("Sign in", "Account sign-in is coming soon."),
+    "signin": signin,
+    "signup": signup,
 }
 PAGES[st.session_state.page]()
 footer()

@@ -532,3 +532,100 @@ h3 {
     width: 28px;
   }
 }
+
+/* Auth pages */
+.auth-hero {
+  margin: 0 auto;
+  max-width: 42rem;
+  padding: 2.8rem 1rem 1.4rem;
+  text-align: center;
+}
+
+.auth-hero h1 {
+  font-size: 3.35rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.07;
+  margin: 1rem 0 0.7rem;
+}
+
+.st-key-auth_card {
+  margin: 0 auto 1.8rem;
+  max-width: 28rem;
+}
+
+.st-key-auth_card [data-testid="stTextInput"] input {
+  background: rgba(7, 11, 18, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+}
+
+.st-key-signin_submit button,
+.st-key-signup_submit button {
+  background: #FFFFFF !important;
+  border: 1px solid #FFFFFF !important;
+  border-radius: 12px !important;
+  color: var(--bg) !important;
+  font-weight: 700 !important;
+}
+
+.st-key-signin_submit button:hover,
+.st-key-signup_submit button:hover {
+  background: var(--text) !important;
+  color: var(--bg) !important;
+}
+
+.st-key-signin_to_signup button,
+.st-key-signup_to_signin button {
+  background: transparent !important;
+  border: none !important;
+  color: var(--muted) !important;
+  font-weight: 600 !important;
+  padding: 0.2rem 0 !important;
+  text-decoration: underline;
+}
+
+.st-key-signin_to_signup button:hover,
+.st-key-signup_to_signin button:hover {
+  color: var(--text) !important;
+}
+
+/* Protection gates */
+.st-key-auth_gate {
+  margin: 2.4rem auto;
+  max-width: 28rem;
+}
+
+.auth-gate {
+  padding: 0.5rem 0 0.2rem;
+  text-align: center;
+}
+
+.auth-gate h2 {
+  margin: 0 0 0.4rem;
+}
+
+.auth-gate p {
+  margin: 0;
+}
+
+/* Navbar account state */
+.nav-user {
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-key-nav_admin_hidden {
+  display: none !important;
+}
+
+@media (max-width: 640px) {
+  .auth-hero h1 {
+    font-size: 2.35rem;
+  }
+}
