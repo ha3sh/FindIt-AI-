@@ -187,15 +187,7 @@ def stat_card(emoji, value, label, caption, subcaption):
     )
 
 
-def render_live_numbers(items, unclaimed, claimed, places):
-    st.markdown(
-        '<div class="numbers-head">'
-        '<div class="numbers-eyebrow">LIVE NUMBERS</div>'
-        '<h2>The board, <span class="gradient-text">right now.</span></h2>'
-        '<p>These numbers come straight from the board and change as items are posted.</p>'
-        "</div>",
-        unsafe_allow_html=True,
-    )
+def render_stat_cards(items, unclaimed, claimed, places):
     stats = [
         ("📦", len(unclaimed), "Unclaimed items", "Waiting for owners",
          "Found items still on the board"),
@@ -209,6 +201,18 @@ def render_live_numbers(items, unclaimed, claimed, places):
     for column, stat in zip(columns, stats):
         with column:
             st.markdown(stat_card(*stat), unsafe_allow_html=True)
+
+
+def render_live_numbers(items, unclaimed, claimed, places):
+    st.markdown(
+        '<div class="numbers-head">'
+        '<div class="numbers-eyebrow">LIVE NUMBERS</div>'
+        '<h2>The board, <span class="gradient-text">right now.</span></h2>'
+        '<p>These numbers come straight from the board and change as items are posted.</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    render_stat_cards(items, unclaimed, claimed, places)
     st.markdown(
         '<p class="numbers-footnote">In our 30-photo test, the right item was in the '
         "top 3 every time.</p>",
@@ -615,32 +619,61 @@ def report():
                 st.session_state.page = "signin"
                 st.rerun()
         return
-    st.markdown("## Report a found item")
-    st.markdown('<p class="muted">Snap it, place it, and put it back in reach.</p>',
-                unsafe_allow_html=True)
-    uploaded = st.file_uploader("Photo of the item", type=["jpg", "jpeg", "png", "webp"])
-    if uploaded is not None:
-        st.image(uploaded, caption="Preview", width="stretch")
-    place = st.text_input("Where did you find it?", placeholder="e.g. Library, 2nd floor")
-    note = st.text_area("Note", placeholder="Colour, brand, distinguishing details…")
-    if st.button("Post found item", type="primary"):
-        if uploaded is None:
-            st.warning("Add a photo of the item before posting.")
-        else:
-            files = {
-                "image": (
-                    uploaded.name,
-                    uploaded.getvalue(),
-                    uploaded.type or "image/jpeg",
-                )
-            }
-            created, error = api_post(
-                "/found", files=files, data={"place": place.strip(), "note": note.strip()}
+    st.markdown(
+        '<div class="page-hero">'
+        '<div class="numbers-eyebrow">REPORT A FIND</div>'
+        "<h1>Post a found item</h1>"
+        '<p class="hero-sub">Add a photo and tell us where you found it. '
+        "The owner's search does the rest.</p></div>",
+        unsafe_allow_html=True,
+    )
+    with st.container(key="report_card", border=True):
+        photo_col, form_col = st.columns([1, 1], gap="large")
+        with photo_col:
+            uploaded = st.file_uploader(
+                "Photo of the item",
+                type=["jpg", "jpeg", "png", "webp"],
+                key="report_photo",
             )
-            if error:
-                st.error(error)
-            else:
-                st.success(f"Posted! Report #{created.get('item_id')} is on the board.")
+            if uploaded is not None:
+                st.image(uploaded, caption="Preview", width="stretch")
+        with form_col:
+            place = st.text_input(
+                "Where did you find it?",
+                key="report_place",
+                placeholder="Library, 2nd floor",
+            )
+            note = st.text_area(
+                "Details",
+                key="report_details",
+                placeholder="Colour, brand, anything special",
+                height=110,
+            )
+            if st.button(
+                "Post found item",
+                key="report_submit",
+                type="primary",
+                width="stretch",
+            ):
+                if uploaded is None:
+                    st.warning("Add a photo of the item before posting.")
+                else:
+                    files = {
+                        "image": (
+                            uploaded.name,
+                            uploaded.getvalue(),
+                            uploaded.type or "image/jpeg",
+                        )
+                    }
+                    created, error = api_post(
+                        "/found",
+                        files=files,
+                        data={"place": place.strip(), "note": note.strip()},
+                    )
+                    if error:
+                        st.error(error)
+                    else:
+                        st.success("Posted. Your report is on the board.")
 
 
 def admin():
@@ -652,40 +685,109 @@ def admin():
                 unsafe_allow_html=True,
             )
         return
-    st.markdown("## Admin view")
-    st.markdown('<p class="muted">Review reports and mark items once they are claimed.</p>',
-                unsafe_allow_html=True)
+    st.markdown(
+        '<div class="page-hero">'
+        "<h1>Keep the board <span class=\"gradient-text\">up to date.</span></h1>"
+        '<p class="hero-sub">Check new items and mark them claimed once returned.</p>'
+        "</div>",
+        unsafe_allow_html=True,
+    )
     items, error = api_get("/items")
     if error:
         st.error(error)
         return
-    if not items:
-        st.info("No reports yet.")
-        return
+    items = items or []
+    unclaimed = [item for item in items if item.get("status") != "claimed"]
+    claimed = [item for item in items if item.get("status") == "claimed"]
+    places = sorted({item.get("place") for item in items if item.get("place")})
+    render_stat_cards(items, unclaimed, claimed, places)
+
+    filter_cols = st.columns([1.2, 2], gap="medium")
+    with filter_cols[0]:
+        status_filter = st.segmented_control(
+            "Status",
+            ["All", "Unclaimed", "Claimed"],
+            default="All",
+            key="admin_status_filter",
+        ) or "All"
+    with filter_cols[1]:
+        query = st.text_input(
+            "Search by place or note",
+            key="admin_search",
+            placeholder="Place or note…",
+        )
+
+    needle = query.strip().lower()
+    filtered = []
     for item in sorted(items, key=lambda row: row.get("item_id", 0), reverse=True):
         status = item.get("status") or "unclaimed"
-        col_img, col_id, col_note, col_meta, col_action = st.columns([1, 2, 2.5, 1.6, 1.2])
-        with col_img:
-            st.image(image_src(item), width="stretch")
-        with col_id:
-            st.markdown(f"**#{item.get('item_id')}**")
-            st.markdown(html.escape(str(item.get("place") or "No spot given")))
-        with col_note:
-            st.markdown(html.escape(str(item.get("note") or "No note.")))
-        with col_meta:
-            st.markdown(html.escape(status))
-            st.caption(html.escape(str(item.get("found_on") or "")))
-        with col_action:
-            if status != "claimed" and st.button(
-                "Mark claimed", key=f"claim_{item.get('item_id')}"
-            ):
-                _, patch_error = api_patch(
-                    f"/items/{item.get('item_id')}/status", json={"status": "claimed"}
+        if status_filter == "Claimed" and status != "claimed":
+            continue
+        if status_filter == "Unclaimed" and status == "claimed":
+            continue
+        if needle:
+            haystack = (
+                f"{item.get('place') or ''} {item.get('note') or ''}".lower()
+            )
+            if needle not in haystack:
+                continue
+        filtered.append(item)
+
+    if not items:
+        render_empty("📋", "No reports yet.")
+        return
+    if not filtered:
+        render_empty("🔍", "No items match this filter.")
+        return
+
+    for item in filtered:
+        status = item.get("status") or "unclaimed"
+        status_class = "claimed" if status == "claimed" else "unclaimed"
+        item_id = item.get("item_id")
+        place = html.escape(str(item.get("place") or "No spot given"))
+        note = html.escape(str(item.get("note") or "No note."))
+        found_on = html.escape(str(item.get("found_on") or ""))
+        src = html.escape(image_src(item), quote=True)
+        with st.container(key=f"admin_item_{item_id}"):
+            col_img, col_id, col_info, col_status, col_action = st.columns(
+                [0.9, 0.7, 3, 1.5, 1.3], vertical_alignment="center"
+            )
+            with col_img:
+                st.markdown(
+                    f'<img class="admin-thumb" src="{src}" alt="Found item">',
+                    unsafe_allow_html=True,
                 )
-                if patch_error:
-                    st.error(patch_error)
-                else:
-                    st.rerun()
+            with col_id:
+                st.markdown(
+                    f'<div class="admin-id">#{html.escape(str(item_id))}</div>',
+                    unsafe_allow_html=True,
+                )
+            with col_info:
+                st.markdown(
+                    f'<div class="admin-place">{place}</div>'
+                    f'<div class="admin-note">{note}</div>',
+                    unsafe_allow_html=True,
+                )
+            with col_status:
+                st.markdown(
+                    f'<span class="status-pill {status_class}">'
+                    f'{html.escape(status.capitalize())}</span>'
+                    f'<div class="admin-date">{found_on}</div>',
+                    unsafe_allow_html=True,
+                )
+            with col_action:
+                if status != "claimed" and st.button(
+                    "Mark claimed",
+                    key=f"claim_{item_id}",
+                    width="stretch",
+                ):
+                    _, patch_error = api_patch(
+                        f"/items/{item_id}/status", json={"status": "claimed"}
+                    )
+                    if patch_error:
+                        st.error(patch_error)
+                    else:
+                        st.rerun()
 
 
 if "page" not in st.session_state:

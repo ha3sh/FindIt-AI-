@@ -903,3 +903,144 @@ h3 {
     width: 100%;
   }
 }
+
+/* Page hero (report / admin) */
+.page-hero {
+  margin: 0 auto;
+  max-width: 46rem;
+  padding: 2.6rem 1rem 1.5rem;
+  text-align: center;
+}
+
+.page-hero h1 {
+  font-size: 3.2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.07;
+  margin: 0.8rem 0 0.7rem;
+}
+
+@media (max-width: 640px) {
+  .page-hero h1 {
+    font-size: 2.3rem;
+  }
+}
+
+/* Report found form */
+.st-key-report_card {
+  margin: 0 auto 2.2rem;
+  max-width: 60rem;
+}
+
+.st-key-report_card [data-testid="stFileUploaderDropzone"] {
+  background: rgba(7, 11, 18, 0.72);
+  border: 1px dashed rgba(25, 168, 240, 0.35);
+  border-radius: 14px;
+}
+
+.st-key-report_place input,
+.st-key-report_details textarea {
+  background: rgba(7, 11, 18, 0.72);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+}
+
+.st-key-report_submit button {
+  background: #FFFFFF !important;
+  border: 1px solid #FFFFFF !important;
+  border-radius: 12px !important;
+  box-shadow: 0 0 26px rgba(255, 255, 255, 0.35) !important;
+  color: var(--bg) !important;
+  font-weight: 700 !important;
+}
+
+.st-key-report_submit button:hover {
+  background: var(--text) !important;
+  box-shadow: 0 0 34px rgba(255, 255, 255, 0.5) !important;
+  color: var(--bg) !important;
+}
+
+/* Admin items */
+[class*="st-key-admin_item_"] {
+  animation: card-fade-in 0.4s ease both;
+  background: rgba(13, 19, 29, 0.82);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  margin-bottom: 0.75rem;
+  padding: 0.85rem 1rem;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+[class*="st-key-admin_item_"]:hover {
+  box-shadow: 0 10px 26px rgba(25, 168, 240, 0.2);
+  transform: translateY(-3px);
+}
+
+.admin-thumb {
+  border-radius: 12px;
+  display: block;
+  height: 84px;
+  object-fit: cover;
+  width: 84px;
+}
+
+.admin-id {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.admin-place {
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.admin-note {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  margin-top: 0.15rem;
+}
+
+.admin-date {
+  color: var(--muted);
+  font-size: 0.72rem;
+  margin-top: 0.25rem;
+}
+
+.status-pill {
+  border-radius: 999px;
+  display: inline-block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.16rem 0.6rem;
+  text-transform: uppercase;
+}
+
+.status-pill.unclaimed {
+  background: var(--sky-tint);
+  color: var(--sky);
+}
+
+.status-pill.claimed {
+  background: rgba(74, 222, 128, 0.16);
+  color: #4ADE80;
+}
+
+/* Focus rings */
+input:focus,
+textarea:focus,
+select:focus,
+button:focus,
+button:focus-visible,
+.stButton > button:focus,
+.stButton > button:focus-visible,
+[data-baseweb="select"] > div:focus-within,
+[data-testid="stFileUploaderDropzone"]:focus-within {
+  box-shadow: 0 0 0 4px rgba(25, 168, 240, 0.2) !important;
+  outline: 2px solid var(--sky) !important;
+  outline-offset: 2px !important;
+}
