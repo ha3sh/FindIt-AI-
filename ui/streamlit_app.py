@@ -373,13 +373,100 @@ def footer():
             )
 
 
-def placeholder(title, line):
+def section_head(eyebrow, title, text, title_html=""):
+    head = title_html or html.escape(title)
     st.markdown(
-        f'<div class="placeholder-hero"><div class="rule"></div>'
-        f"<h1>{html.escape(title)}</h1>"
-        f'<p class="hero-sub">{html.escape(line)}</p></div>',
+        f'<div class="section-head"><div class="numbers-eyebrow">{html.escape(eyebrow)}</div>'
+        f"<h2>{head}</h2><p>{html.escape(text)}</p></div>",
         unsafe_allow_html=True,
     )
+
+
+def tile_card(emoji, title, text, pill="", number=""):
+    cls = "info-card dashed" if pill else "info-card"
+    extra = f'<span class="soon-pill">{html.escape(pill)}</span>' if pill else ""
+    lead = f'<div class="step-num">{html.escape(number)}</div>' if number else emoji
+    return (
+        f'<div class="{cls}"><div class="info-head"><div class="icon-tile">{lead}</div>{extra}</div>'
+        f'<div class="info-title">{html.escape(title)}</div>'
+        f'<div class="info-text">{html.escape(text)}</div></div>'
+    )
+
+
+def about():
+    st.markdown(
+        '<div class="page-hero about-hero">'
+        '<div class="hero-badge"><span class="hero-dot"></span>How it works</div>'
+        '<h1>From lost to<br><span class="gradient-text">found in 3 steps.</span></h1>'
+        '<p class="hero-sub">Say what you lost, check the matches, pick up your item.</p></div>',
+        unsafe_allow_html=True,
+    )
+    section_head("WHY WE BUILT THIS", "About FindIt AI", "FindIt AI is a student project. Owners describe what they lost in plain words, and finders post a photo. The AI compares the two and shows the closest matches, and a person always makes the final call.")
+    why = [("🔎", "Search in your words", "Describe your item the way you'd tell a friend."),
+           ("🤝", "People stay in charge", "The AI suggests. An admin confirms every return."),
+           ("🖼️", "Photos do the work", "Matches come from comparing photos, not guessing from titles.")]
+    for col, args in zip(st.columns(3, gap="medium"), why):
+        with col:
+            st.markdown(tile_card(*args), unsafe_allow_html=True)
+    steps = [("1", "Describe it", "Type what you lost in your own words."),
+             ("2", "AI compares photos", "The closest matches show first."),
+             ("3", "Confirm and collect", "An admin confirms and marks it claimed.")]
+    for col, (num, title, text) in zip(st.columns(3, gap="medium"), steps):
+        with col:
+            st.markdown(tile_card("", title, text, number=num), unsafe_allow_html=True)
+    section_head("HOW IT HELPS", "How FindIt AI helps", "Simple tools to get lost things back to their owners.")
+    helps = [
+        ("📸", "Post a found item", "Take a photo and say where you found it. It takes under a minute.", ""),
+        ("🔎", "Search in your own words", 'Type what you lost, like "black bag with a logo". You can also narrow it by campus spot.', ""),
+        ("🤖", "AI compares photos", "The AI checks every photo and shows the closest matches first.", ""),
+        ("📍", "Location-based search", "Pick a spot on a campus map to search nearby. Coming in a future update.", "Coming soon"),
+        ("✅", "See how sure it is", "Each result has a match score, so you know how close it is.", ""),
+        ("🛡️", "A person decides", "The AI only suggests. An admin confirms and marks the item as claimed.", ""),
+    ]
+    for start in range(0, len(helps), 3):
+        for col, args in zip(st.columns(3, gap="medium"), helps[start:start + 3]):
+            with col:
+                st.markdown(tile_card(*args), unsafe_allow_html=True)
+    faq_col, faq_list = st.columns([1, 1.15], gap="large")
+    with faq_col:
+        section_head("FAQ", "Questions,", "Quick answers about searching, posting and collecting items.",
+                     title_html='Questions,<br><span class="gradient-text">answered.</span>')
+    faqs = [
+        ("How do I search for something I lost?", "Go to Home and type what it looks like: colour, type, brand. You'll see the closest matches with a score. You don't need an account."),
+        ("How do I post something I found?", 'Sign in, open "I found something", add a photo, say where you found it, and post.'),
+        ("What if an item looks like mine?", "Note the place on the card and contact the person managing the board. They check it's yours, hand it over and mark it claimed."),
+        ("Why can't I find my item?", "It may not be posted yet. Add more detail like colour or brand, clear the place filter, and check back later."),
+        ("What do you keep about me?", "Only your username, email and a hashed password, plus the photos and notes you post. Passwords are never stored as plain text."),
+    ]
+    with faq_list:
+        for question, answer in faqs:
+            with st.expander(question):
+                st.write(answer)
+
+
+def contact_card(emoji, title, label, url):
+    return (
+        f'<div class="info-card contact-card"><div class="icon-tile">{emoji}</div>'
+        f'<div class="info-title">{html.escape(title)}</div>'
+        f'<a class="btn-link" href="{html.escape(url, quote=True)}" target="_blank" '
+        f'rel="noopener noreferrer">{html.escape(label)}</a></div>'
+    )
+
+
+def contact():
+    st.markdown(
+        '<div class="page-hero about-hero">'
+        '<div class="hero-badge"><span class="hero-dot"></span>Say hello</div>'
+        '<h1>Get in<br><span class="gradient-text">touch.</span></h1>'
+        '<p class="hero-sub">Questions, feedback or ideas? Say hello.</p></div>',
+        unsafe_allow_html=True,
+    )
+    cards = [("✉️", "Email", "Send an email", "mailto:hmishra9824@gmail.com"),
+             ("💻", "GitHub", "View the code", GITHUB_URL),
+             ("💼", "LinkedIn", "Connect", LINKEDIN_URL)]
+    for col, args in zip(st.columns(3, gap="medium"), cards):
+        with col:
+            st.markdown(contact_card(*args), unsafe_allow_html=True)
 
 
 def explore():
@@ -798,13 +885,8 @@ PAGES = {
     "search": explore,
     "report": report,
     "admin": admin,
-    "about": lambda: placeholder(
-        "How it works",
-        "Describe what you lost and we compare it against photos of found items with CLIP.",
-    ),
-    "contact": lambda: placeholder(
-        "Contact", "Questions or feedback? Reach out through the links below."
-    ),
+    "about": about,
+    "contact": contact,
     "signin": signin,
     "signup": signup,
 }
